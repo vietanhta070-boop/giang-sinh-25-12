@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giáng sinh 25/12</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #172a4a, #070d19 72%);
+      font-family: system-ui, sans-serif;
+    }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<script>
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+
+let w, h, dpr;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = window.innerWidth;
+  h = window.innerHeight;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Kiểm tra đúng ngày 25/12 (muốn test trước thì đổi thành true)
+const now = new Date();
+const isChristmasDay = now.getMonth() === 11 && now.getDate() === 25;
+const forcePreview = true;
+const eventActive = isChristmasDay || forcePreview;
+
+// Tạo hạt tuyết
+const snowCount = eventActive ? 180 : 50;
+const flakes = Array.from({ length: snowCount }, () => ({
+  x: Math.random() * w,
+  y: Math.random() * h,
+  r: 1 + Math.random() * 3.2,
+  vy: 0.7 + Math.random() * 1.8,
+  drift: Math.random() * Math.PI * 2
+}));
+
+// Tạo đèn xoắn ốc trên cây thông
+const lights = Array.from({ length: 75 }, (_, i) => {
+  const t = i / 74; // 0 = đỉnh, 1 = đáy
+  const colors = ["#ff4d6d", "#ffd166", "#4cc9f0", "#80ed99", "#ffffff"];
+  return {
+    t,
+    angle: t * Math.PI * 10,
+    color: colors[i % colors.length],
+    phase: Math.random() * Math.PI * 2
+  };
+});
+
+// Hạt nổ khi click chuột
+const sparks = [];
+window.addEventListener("click", (e) => {
+  for (let i = 0; i < 28; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const speed = 1.5 + Math.random() * 4;
+    sparks.push({
+      x: e.clientX,
+      y: e.clientY,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed,
+      life: 1,
+      color: i % 2 === 0 ? "#ffd166" : "#ff6b6b"
+    });
+  }
+});
+
+let wind = 0;
+window.addEventListener("mousemove", (e) => {
+  wind = ((e.clientX / w) - 0.5) * 2.2;
+});
+
+function drawTree(time) {
+  const cx = w / 2;
+  const topY = h * 0.18;
+  const treeH = Math.min(h * 0.58, 430);
+  const maxR = treeH * 0.36;
+
+  // Thân cây
+  ctx.fillStyle = "#4a2c1d";
+  ctx.fillRect(cx - 14, topY + treeH - 6, 28, 42);
+
+  // Tán cây 3 tầng
+  for (let layer = 0; layer < 3; layer++) {
+    const ly = topY + layer * (treeH * 0.24);
+    const lh = treeH * 0.48;
+    const lw = maxR * (0.62 + layer * 0.22);
+    ctx.beginPath();
+    ctx.moveTo(cx, ly);
+    ctx.lineTo(cx - lw, ly + lh);
+    ctx.lineTo(cx + lw, ly + lh);
+    ctx.closePath();
+    ctx.fillStyle = layer === 0 ? "#1b5e3a" : layer === 1 ? "#164e30" : "#113e26";
+    ctx.fill();
+  }
+
+  // Đèn nhấp nháy
+  for (const l of lights) {
+    const y = topY + 18 + l.t * (treeH - 28);
+    const radius = l.t * maxR * 0.92;
+    const x = cx + Math.sin(l.angle + time * 0.6) * radius;
+    const depth = Math.cos(l.angle + time * 0.6); // > 0 là mặt trước
+    if (depth < -0.15) continue;
+
+    const alpha = 0.45 + 0.55 * Math.sin(time * 4 + l.phase);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.2, alpha);
+    ctx.fillStyle = l.color;
+    ctx.shadowColor = l.color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.2 + depth * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Ngôi sao đỉnh cây
+  ctx.save();
+  ctx.fillStyle = "#ffd166";
+  ctx.shadowColor = "#ffd166";
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 18 : 8;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const sx = cx + Math.cos(a) * r;
+    const sy = topY - 4 + Math.sin(a) * r;
+    i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawText() {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "700 32px system-ui, sans-serif";
+  ctx.fillText(eventActive ? "Giáng sinh an lành 25/12" : "Sắp tới Giáng sinh", w / 2, h * 0.88);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "15px system-ui, sans-serif";
+  ctx.fillText("Di chuột để đổi hướng gió · Click để bắn tia sáng", w / 2, h * 0.93);
+  ctx.restore();
+}
+
+function loop(ms) {
+  const time = ms * 0.001;
+  ctx.clearRect(0, 0, w, h);
+
+  if (eventActive) drawTree(time);
+
+  // Tuyết rơi
+  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+  for (const f of flakes) {
+    f.y += f.vy;
+    f.x += wind + Math.sin(time * 1.5 + f.drift) * 0.5;
+    if (f.y > h + 5) { f.y = -5; f.x = Math.random() * w; }
+    if (f.x > w + 5) f.x = -5;
+    if (f.x < -5) f.x = w + 5;
+
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Tia sáng khi click
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx;
+    s.y += s.vy;
+    s.vy += 0.06; // trọng lực nhẹ
+    s.life -= 0.022;
+    if (s.life <= 0) {
+      sparks.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = s.life;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawText();
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
